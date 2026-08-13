@@ -1,19 +1,34 @@
-import { useState, useMemo, useCallback, type ReactNode } from 'react';
+import { useState, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../api/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import ChangePasswordModal from './ChangePasswordModal';
-import IndikatorModal from './IndikatorModal';
-import KomplainInsidenModal from './KomplainInsidenModal';
+import SupportRowsModal from './SupportRowsModal';
+import { DashboardIcon, ClipboardIcon, AlertIcon, UsersIcon, LayersIcon, PaletteIcon, LogoutIcon, LockIcon } from './icons';
 
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: '📊', module: 'dashboard' },
-  { path: '/komplain', label: 'Komplain', icon: '📝', module: 'komplain' },
-  { path: '/insiden', label: 'Insiden', icon: '⚠️', module: 'insiden' },
+  { path: '/', label: 'Dashboard', icon: DashboardIcon, module: 'dashboard' },
+  { path: '/komplain', label: 'Komplain', icon: ClipboardIcon, module: 'komplain' },
+  { path: '/insiden', label: 'Insiden', icon: AlertIcon, module: 'insiden' },
 ];
 
-const getInitials = (name: string) =>
-  name.split(' ').map((s) => s[0]).join('').toUpperCase().slice(0, 2) || '?';
+function HamburgerButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="shrink-0 w-9 h-9 rounded-md flex flex-col items-center justify-center gap-1.5 hover:opacity-80"
+      style={{ color: 'var(--nav-text)' }}
+      title={open ? 'Ciutkan' : 'Buka menu'}
+    >
+      <span className="block h-0.5 rounded transition-all duration-200"
+        style={{ width: 18, background: 'currentColor', transform: open ? 'translateY(4px) rotate(45deg)' : 'none' }} />
+      <span className="block h-0.5 rounded transition-all duration-200"
+        style={{ width: 18, background: 'currentColor', opacity: open ? 0 : 1 }} />
+      <span className="block h-0.5 rounded transition-all duration-200"
+        style={{ width: 18, background: 'currentColor', transform: open ? 'translateY(-4px) rotate(-45deg)' : 'none' }} />
+    </button>
+  );
+}
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -21,198 +36,148 @@ export default function Layout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [showIndikator, setShowIndikator] = useState(false);
-  const [showKI, setShowKI] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar_collapsed') === 'true');
+  const [open, setOpen] = useState(false);
   const [showThemeMenu, setShowThemeMenu] = useState(false);
+  const [showSupportRows, setShowSupportRows] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const toggleCollapse = useCallback(() => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem('sidebar_collapsed', String(next));
-      return next;
-    });
+  const closeSidebar = useCallback(() => {
+    setOpen(false);
+    setShowThemeMenu(false);
   }, []);
+
+  const scheduleClose = useCallback(() => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(closeSidebar, 3000);
+  }, [closeSidebar]);
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }, []);
+
+  const navigateAndClose = useCallback((path: string) => {
+    navigate(path);
+    closeSidebar();
+  }, [navigate, closeSidebar]);
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
-  const isBlue = theme === 'blue';
-  const isGreen = theme === 'green';
   const modules = user?.modules ?? [];
-  const initials = getInitials(user?.full_name ?? '');
 
   const visibleNavItems = useMemo(
     () => navItems.filter((item) => modules.length === 0 || modules.includes(item.module)),
     [modules]
   );
 
+  const renderNavButton = (label: string, Icon: any, onClick: () => void, active: boolean) => (
+    <button
+      onClick={onClick}
+      className="w-full rounded-md text-sm font-medium transition-colors flex items-center px-3 py-2.5"
+      style={{ background: active ? 'var(--active-bg)' : 'transparent', color: active ? 'var(--active-text)' : 'var(--nav-text)' }}
+      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'var(--hover-bg)'; }}
+      onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+    >
+      <Icon className="mr-2.5" size={19} />
+      {label}
+    </button>
+  );
+
   return (
-    <div className="flex h-screen" style={{ background: 'var(--bg-primary)' }}>
-      <aside
-        className={`flex flex-col border-r transition-all duration-200 ${collapsed ? 'w-16' : 'w-64'}`}
-        style={{
-          background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
-        }}
+    <div className="flex flex-col h-screen" style={{ background: 'var(--bg-primary)' }}>
+      <header
+        className="flex items-center gap-3 px-3 border-b shrink-0"
+        style={{ background: 'var(--sidebar-bg)', borderColor: 'var(--sidebar-border)', height: 52 }}
       >
-        <div className="flex items-center p-3 border-b gap-2" style={{ borderColor: 'var(--sidebar-border)' }}>
-          {!collapsed && (
-            <div className="flex-1 min-w-0">
-              <h1 className="text-lg font-bold truncate" style={{ color: isBlue ? '#93c5fd' : isGreen ? '#6ee7b7' : '#2563eb' }}>DIGI-CARE RS</h1>
-            </div>
-          )}
-          <button
-            onClick={toggleCollapse}
-            className={`shrink-0 p-1.5 rounded-lg text-sm transition-colors hover:opacity-80 ${collapsed ? 'mx-auto' : ''}`}
-            style={{ color: 'var(--nav-text)' }}
-            title={collapsed ? 'Perluas' : 'Ciutkan'}
-          >
-            {collapsed ? '▶' : '◀'}
-          </button>
+        <HamburgerButton open={open} onClick={() => setOpen(!open)} />
+        <img src="/logo.png" alt="RSUD Dr. Murjani" className="shrink-0 rounded" style={{ width: 30, height: 30 }} />
+        <div className="min-w-0">
+          <h1 className="text-sm font-bold leading-tight" style={{ color: 'var(--nav-text)' }}>DIGI-CARE</h1>
+          <p className="text-[10px] leading-tight opacity-70" style={{ color: 'var(--nav-text)' }}>RSUD Dr. Murjani</p>
         </div>
+      </header>
 
-        <nav className={`flex-1 p-2 space-y-1 ${collapsed ? 'overflow-hidden' : ''}`}>
-          {visibleNavItems.map((item) => (
-            <button
-              key={item.path}
-              onClick={() => navigate(item.path)}
-              className={`w-full rounded-lg text-sm font-medium transition-colors ${collapsed ? 'px-0 py-2.5' : 'px-3 py-2.5 text-left'}`}
-              style={{
-                background: location.pathname === item.path ? 'var(--active-bg)' : 'transparent',
-                color: location.pathname === item.path ? 'var(--active-text)' : 'var(--nav-text)',
-              }}
-              onMouseEnter={(e) => {
-                if (location.pathname !== item.path) e.currentTarget.style.background = 'var(--hover-bg)';
-              }}
-              onMouseLeave={(e) => {
-                if (location.pathname !== item.path) e.currentTarget.style.background = 'transparent';
-              }}
-              title={collapsed ? item.label : undefined}
-            >
-              <span className={collapsed ? 'flex justify-center text-lg' : 'mr-2'}>{item.icon}</span>
-              {!collapsed && item.label}
-            </button>
-          ))}
-          {(modules.length === 0 || modules.includes('users')) && (
-            <button
-              onClick={() => navigate('/users')}
-              className={`w-full rounded-lg text-sm font-medium transition-colors ${collapsed ? 'px-0 py-2.5' : 'px-3 py-2.5 text-left'}`}
-              style={{
-                background: location.pathname === '/users' ? 'var(--active-bg)' : 'transparent',
-                color: location.pathname === '/users' ? 'var(--active-text)' : 'var(--nav-text)',
-              }}
-              onMouseEnter={(e) => {
-                if (location.pathname !== '/users') e.currentTarget.style.background = 'var(--hover-bg)';
-              }}
-              onMouseLeave={(e) => {
-                if (location.pathname !== '/users') e.currentTarget.style.background = 'transparent';
-              }}
-              title={collapsed ? 'User' : undefined}
-            >
-              <span className={collapsed ? 'flex justify-center text-lg' : 'mr-2'}>👥</span>
-              {!collapsed && 'User'}
-            </button>
-          )}
-        </nav>
+      <div className="flex flex-1 min-h-0">
+        <aside
+          className={`flex flex-col border-r transition-all duration-200 ${open ? 'w-64' : 'w-0'} overflow-hidden`}
+          style={{ background: 'var(--sidebar-bg)', borderColor: 'var(--sidebar-border)' }}
+          onMouseEnter={cancelClose}
+          onMouseLeave={scheduleClose}
+        >
+          <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
+            {visibleNavItems.map((item) => renderNavButton(
+              item.label, item.icon, () => navigateAndClose(item.path), location.pathname === item.path
+            ))}
+            {renderNavButton('User', UsersIcon, () => navigateAndClose('/users'), location.pathname === '/users')}
+            {renderNavButton('Data Pendukung', LayersIcon, () => setShowSupportRows(true), false)}
+          </nav>
 
-        <div className="p-2 border-t space-y-1.5" style={{ borderColor: 'var(--sidebar-border)' }}>
-          <div className="relative">
-            <button
-              onClick={() => setShowThemeMenu(!showThemeMenu)}
-              className={`w-full rounded-lg text-sm font-medium transition-all border flex items-center ${collapsed ? 'justify-center p-1.5 w-8 mx-auto' : 'px-3 py-2 gap-2'}`}
-              style={{
-                background: 'transparent',
-                color: 'var(--nav-text)',
-                borderColor: 'var(--border-color)',
-              }}
-              title={collapsed ? 'Tema' : undefined}
-            >
-              <span>🎨</span>
-              {!collapsed && <span className="flex-1 text-left">Tema</span>}
-              {!collapsed && <span>{showThemeMenu ? '▲' : '▼'}</span>}
-            </button>
-            {showThemeMenu && (
-              <div
-                className={`${collapsed ? 'absolute left-full top-0 ml-2 z-50' : 'absolute bottom-full left-0 right-0 mb-1 z-50'} rounded-lg border shadow-lg overflow-hidden`}
-                style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+          <div className="p-2 border-t space-y-1.5" style={{ borderColor: 'var(--sidebar-border)' }}>
+            <div className="relative">
+              <button
+                onClick={() => setShowThemeMenu(!showThemeMenu)}
+                className="w-full rounded-md text-sm font-medium transition-all border flex items-center px-3 py-2 gap-2"
+                style={{ background: 'transparent', color: 'var(--nav-text)', borderColor: 'var(--border-color)' }}
               >
-                {(['light', 'dark', 'blue', 'green'] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => { setTheme(t); setShowThemeMenu(false); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors"
-                    style={{
-                      background: theme === t ? 'var(--active-bg)' : 'transparent',
-                      color: theme === t ? 'var(--active-text)' : 'var(--text-primary)',
-                    }}
-                    onMouseEnter={(e) => { if (theme !== t) e.currentTarget.style.background = 'var(--hover-bg)'; }}
-                    onMouseLeave={(e) => { if (theme !== t) e.currentTarget.style.background = 'transparent'; }}
-                  >
-                    <span>{t === 'light' ? '☀️' : t === 'dark' ? '🌙' : t === 'blue' ? '💙' : '💚'}</span>
-                    <span>{t === 'light' ? 'Terang' : t === 'dark' ? 'Gelap' : t === 'blue' ? 'Biru' : 'Hijau'}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+                <PaletteIcon size={20} />
+                <span className="flex-1 text-left">Tema</span>
+                <span>{showThemeMenu ? '▲' : '▼'}</span>
+              </button>
+              {showThemeMenu && (
+                <div
+                  className="absolute bottom-full left-0 right-0 mb-1 z-50 rounded-lg border shadow-lg overflow-hidden"
+                  style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+                >
+                  {(['dark', 'minimal'] as const).map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => { setTheme(t); setShowThemeMenu(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-sm"
+                      style={{
+                        background: theme === t ? 'var(--active-bg)' : 'transparent',
+                        color: theme === t ? 'var(--active-text)' : 'var(--text-primary)',
+                      }}
+                    >
+                      <PaletteIcon size={16} />
+                      <span>{t === 'dark' ? 'Dark' : 'Minimal'}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="text-sm truncate" style={{ color: 'var(--nav-text)' }}>
+              {user?.full_name}
+              <span className="block text-xs opacity-70 truncate">{user?.role}</span>
+            </div>
+            <button onClick={() => setShowChangePassword(true)} className="w-full flex items-center gap-2 text-sm text-left hover:opacity-80" style={{ color: 'var(--nav-text)' }}>
+              <LockIcon size={16} />
+              <span>Ubah Password</span>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="w-full flex items-center gap-2 text-sm text-left"
+              style={{ color: '#f87171' }}
+            >
+              <LogoutIcon size={18} />
+              <span>Logout</span>
+            </button>
           </div>
+        </aside>
 
-          {collapsed ? (
-            <div className="flex flex-col items-center gap-1 pt-1" style={{ color: 'var(--nav-text)' }}>
-              <button onClick={() => setShowIndikator(true)} className="text-sm hover:opacity-80" title="Indikator RS">📊</button>
-              <button onClick={() => setShowKI(true)} className="text-sm hover:opacity-80" title="Komplain & Insiden">📋</button>
-              <button onClick={() => window.dispatchEvent(new CustomEvent('dashboard-refresh'))} className="text-sm hover:opacity-80" title="Refresh">🔄</button>
-              <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
-                style={{ background: 'var(--active-bg)', color: 'var(--active-text)' }}
-                title={user?.full_name ?? ''}
-              >
-                {initials}
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="text-sm truncate" style={{ color: 'var(--nav-text)' }}>
-                {user?.full_name}
-                <span className="block text-xs opacity-70 truncate">{user?.role}</span>
-              </div>
-              <button onClick={() => window.dispatchEvent(new CustomEvent('dashboard-refresh'))} className="w-full text-left text-sm hover:opacity-80" style={{ color: 'var(--nav-text)' }}>
-                🔄 Refresh
-              </button>
-              <button onClick={() => setShowChangePassword(true)} className="w-full text-left text-sm hover:opacity-80" style={{ color: 'var(--nav-text)' }}>
-                🔑 Ubah Password
-              </button>
-              <button onClick={() => setShowIndikator(true)} className="w-full text-left text-sm hover:opacity-80" style={{ color: 'var(--nav-text)' }}>
-                📊 Indikator RS
-              </button>
-              <button onClick={() => setShowKI(true)} className="w-full text-left text-sm hover:opacity-80" style={{ color: 'var(--nav-text)' }}>
-                📋 Komplain & Insiden
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={handleLogout}
-            className={`w-full text-sm hover:opacity-80 ${collapsed ? 'text-center py-1.5' : 'text-left'}`}
-            style={{ color: '#f87171' }}
-            title={collapsed ? 'Logout' : undefined}
-          >
-            {collapsed ? '🚪' : '🚪 Logout'}
-          </button>
-        </div>
-      </aside>
-
-      <main className="flex-1 overflow-auto">
-        <div className="p-6">
-          {children}
-        </div>
-      </main>
+        <main className="flex-1 overflow-auto">
+          <div className="p-6">{children}</div>
+        </main>
+      </div>
 
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
-      {showIndikator && <IndikatorModal onClose={() => setShowIndikator(false)} />}
-      {showKI && <KomplainInsidenModal onClose={() => setShowKI(false)} />}
+      {showSupportRows && <SupportRowsModal onClose={() => setShowSupportRows(false)} />}
     </div>
   );
 }

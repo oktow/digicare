@@ -27,7 +27,7 @@ class User extends Model
     public static function defaultModulesForRole(string $role): array
     {
         return match ($role) {
-            'admin' => ['dashboard', 'komplain', 'insiden', 'bor', 'waktu_tunggu', 'users'],
+            'admin' => ['dashboard', 'komplain', 'insiden', 'bor', 'waktu_tunggu', 'users', 'canvas_edit'],
             'petugas' => ['dashboard', 'komplain', 'insiden', 'bor', 'waktu_tunggu'],
             'viewer' => ['dashboard'],
             default => ['dashboard'],

@@ -44,7 +44,7 @@ export default function WaktuTungguPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Waktu Tunggu</h1>
-        {canEdit && <button onClick={() => setShowForm(!showForm)} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">+ Tambah Data</button>}
+        {canEdit && <button onClick={() => setShowForm(!showForm)} className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium">+ Tambah Data</button>}
       </div>
 
       {showForm && (

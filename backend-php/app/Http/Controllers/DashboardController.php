@@ -18,20 +18,25 @@ class DashboardController extends Controller
         $filterYear = $request->tahun ?? date('Y');
         $tglAwal = $request->tgl_awal ?? date('Y-m-d');
         $tglAkhir = $request->tgl_akhir ?? date('Y-m-d');
-        $totalKomplain = Komplain::query();
+        $filterYear = (int) ($request->tahun ?? date('Y'));
+        $tglAwal = $request->tgl_awal ?? date('Y-m-d');
+        $tglAkhir = $request->tgl_akhir ?? date('Y-m-d');
+
+        $komplainBase = Komplain::query();
         $komplainTglAwal = $request->has('komplain_tgl_awal') ? $request->komplain_tgl_awal : null;
         $komplainTglAkhir = $request->has('komplain_tgl_akhir') ? $request->komplain_tgl_akhir : null;
-        if ($komplainTglAwal) $totalKomplain->whereDate('tanggal_diterima', '>=', $komplainTglAwal);
-        if ($komplainTglAkhir) $totalKomplain->whereDate('tanggal_diterima', '<=', $komplainTglAkhir);
-        if (!$komplainTglAwal && !$komplainTglAkhir) $totalKomplain->whereYear('tanggal_diterima', $filterYear);
-        $totalKomplain = $totalKomplain->count();
-        $totalInsiden = Insiden::query();
+        if ($komplainTglAwal) $komplainBase->whereDate('tanggal_diterima', '>=', $komplainTglAwal);
+        if ($komplainTglAkhir) $komplainBase->whereDate('tanggal_diterima', '<=', $komplainTglAkhir);
+        if (!$komplainTglAwal && !$komplainTglAkhir) $komplainBase->whereYear('tanggal_diterima', $filterYear);
+        $totalKomplain = (clone $komplainBase)->count();
+
+        $insidenBase = Insiden::query();
         $insidenTglAwal = $request->has('insiden_tgl_awal') ? $request->insiden_tgl_awal : null;
         $insidenTglAkhir = $request->has('insiden_tgl_akhir') ? $request->insiden_tgl_akhir : null;
-        if ($insidenTglAwal) $totalInsiden->whereDate('tgl_kejadian', '>=', $insidenTglAwal);
-        if ($insidenTglAkhir) $totalInsiden->whereDate('tgl_kejadian', '<=', $insidenTglAkhir);
-        if (!$insidenTglAwal && !$insidenTglAkhir) $totalInsiden->whereYear('tgl_kejadian', $filterYear);
-        $totalInsiden = $totalInsiden->count();
+        if ($insidenTglAwal) $insidenBase->whereDate('tgl_kejadian', '>=', $insidenTglAwal);
+        if ($insidenTglAkhir) $insidenBase->whereDate('tgl_kejadian', '<=', $insidenTglAkhir);
+        if (!$insidenTglAwal && !$insidenTglAkhir) $insidenBase->whereYear('tgl_kejadian', $filterYear);
+        $totalInsiden = (clone $insidenBase)->count();
 
         $avgWaktu = WaktuTunggu::avg('rata_rata_menit');
         $avgWaktuTunggu = $avgWaktu ? round((float) $avgWaktu, 1) : null;
@@ -39,8 +44,7 @@ class DashboardController extends Controller
         $borTerakhir = BOR::orderBy('tanggal', 'desc')->first();
         $borVal = $borTerakhir?->bor_percent;
 
-        $gradingRaw = Komplain::selectRaw('grading as name, COUNT(*) as value')
-            ->whereYear('tanggal_diterima', $filterYear)
+        $gradingRaw = (clone $komplainBase)->selectRaw('grading as name, COUNT(*) as value')
             ->groupBy('grading')
             ->get()
             ->keyBy('name');
@@ -53,35 +57,32 @@ class DashboardController extends Controller
             ];
         }
 
-        $saranaRaw = Komplain::selectRaw('sarana_komplain as name, COUNT(*) as value')
-            ->whereYear('tanggal_diterima', $filterYear)
+        $saranaRaw = (clone $komplainBase)->selectRaw('sarana_komplain as name, COUNT(*) as value')
             ->groupBy('sarana_komplain')
             ->get()
             ->keyBy('name');
 
-        $saranaDisplay = ['Langsung' => 'Langsung', 'Hallo_Murjani' => 'Hallo Murjani', 'Kotak_Saran' => 'Kotak Saran'];
+        $saranaDisplay = ['Langsung' => 'Langsung', 'Hallo_Murjani' => 'Hallo Murjani', 'Kotak_Saran' => 'Kotak Saran', 'Unit_Handling_Komplain' => 'Unit Handling Komplain'];
         $komplainPerSarana = [];
-        foreach (['Langsung', 'Hallo_Murjani', 'Kotak_Saran'] as $s) {
+        foreach (['Langsung', 'Hallo_Murjani', 'Kotak_Saran', 'Unit_Handling_Komplain'] as $s) {
             $komplainPerSarana[] = [
                 'name' => $saranaDisplay[$s],
                 'value' => (int) ($saranaRaw[$s]->value ?? 0),
             ];
         }
 
-        $komplainPerInstalasi = Komplain::selectRaw('instalasi as name, COUNT(*) as value')
-            ->whereYear('tanggal_diterima', $filterYear)
+        $komplainPerInstalasi = (clone $komplainBase)->selectRaw('instalasi as name, COUNT(*) as value')
             ->groupBy('instalasi')
             ->get()
             ->map(fn($r) => ['name' => $r->name ?? 'Unknown', 'value' => (int) $r->value]);
 
         $bulanNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
-        $komplainPerBulan = $this->getMonthlyCounts(Komplain::class, 'tanggal_diterima', $filterYear, $bulanNames);
+        $komplainPerBulan = $this->getMonthlyCounts(Komplain::class, 'tanggal_diterima', $filterYear, $bulanNames, $komplainTglAwal, $komplainTglAkhir);
 
         $statusDistribusi = [];
         $statusMap = ['kurang_60' => '<60 Menit', 'lebih_60' => '>60 Menit'];
-        $statusRaw = Komplain::selectRaw('status_waktu as name, COUNT(*) as value')
-            ->whereYear('tanggal_diterima', $filterYear)
+        $statusRaw = (clone $komplainBase)->selectRaw('status_waktu as name, COUNT(*) as value')
             ->groupBy('status_waktu')
             ->get();
         foreach ($statusRaw as $r) {
@@ -91,8 +92,7 @@ class DashboardController extends Controller
             ];
         }
 
-        $jenisRaw = Insiden::selectRaw('jenis_insiden as name, COUNT(*) as value')
-            ->whereYear('tgl_kejadian', $filterYear)
+        $jenisRaw = (clone $insidenBase)->selectRaw('jenis_insiden as name, COUNT(*) as value')
             ->groupBy('jenis_insiden')
             ->get()
             ->keyBy('name');
@@ -105,8 +105,7 @@ class DashboardController extends Controller
             ];
         }
 
-        $gradingInsidenRaw = Insiden::selectRaw('grading_risiko as name, COUNT(*) as value')
-            ->whereYear('tgl_kejadian', $filterYear)
+        $gradingInsidenRaw = (clone $insidenBase)->selectRaw('grading_risiko as name, COUNT(*) as value')
             ->groupBy('grading_risiko')
             ->get()
             ->keyBy('name');
@@ -119,10 +118,9 @@ class DashboardController extends Controller
             ];
         }
 
-        $insidenPerBulan = $this->getMonthlyCounts(Insiden::class, 'tgl_kejadian', $filterYear, $bulanNames);
+        $insidenPerBulan = $this->getMonthlyCounts(Insiden::class, 'tgl_kejadian', $filterYear, $bulanNames, $insidenTglAwal, $insidenTglAkhir);
 
-        $dampakRaw = Insiden::selectRaw('dampak_pasien as name, COUNT(*) as value')
-            ->whereYear('tgl_kejadian', $filterYear)
+        $dampakRaw = (clone $insidenBase)->selectRaw('dampak_pasien as name, COUNT(*) as value')
             ->groupBy('dampak_pasien')
             ->get()
             ->keyBy('name');
@@ -136,8 +134,7 @@ class DashboardController extends Controller
             ];
         }
 
-        $probRaw = Insiden::selectRaw('probabilitas as name, COUNT(*) as value')
-            ->whereYear('tgl_kejadian', $filterYear)
+        $probRaw = (clone $insidenBase)->selectRaw('probabilitas as name, COUNT(*) as value')
             ->groupBy('probabilitas')
             ->get()
             ->keyBy('name');
@@ -152,6 +149,7 @@ class DashboardController extends Controller
         }
 
         $simrs = $this->fetchSimrsRealtime($tglAwal, $tglAkhir);
+        $borPerRuangan = $this->fetchSimrsPasienRuangan(date('Y-m-d'), date('Y-m-d'));
 
         return response()->json([
             'tgl_awal' => $tglAwal,
@@ -191,14 +189,18 @@ class DashboardController extends Controller
             'pasien_dirawat' => $simrs['pasien_dirawat'] ?? null,
             'ttidur' => $simrs['ttidur'] ?? null,
             'jml_hari' => $simrs['jml_hari'] ?? null,
+            'bor_per_ruangan' => $borPerRuangan,
         ]);
     }
 
-    private function getMonthlyCounts(string $modelClass, string $dateField, int $year, array $monthNames): array
+    private function getMonthlyCounts(string $modelClass, string $dateField, int $year, array $monthNames, $tglAwal = null, $tglAkhir = null): array
     {
-        $results = $modelClass::selectRaw("MONTH({$dateField}) as month, COUNT(*) as value")
-            ->whereYear($dateField, $year)
-            ->groupByRaw("MONTH({$dateField})")
+        $query = $modelClass::selectRaw("MONTH({$dateField}) as month, COUNT(*) as value");
+        if ($tglAwal) $query->whereDate($dateField, '>=', $tglAwal);
+        if ($tglAkhir) $query->whereDate($dateField, '<=', $tglAkhir);
+        if (!$tglAwal && !$tglAkhir) $query->whereYear($dateField, $year);
+
+        $results = $query->groupByRaw("MONTH({$dateField})")
             ->orderByRaw("MONTH({$dateField})")
             ->get()
             ->keyBy('month');
@@ -260,6 +262,56 @@ class DashboardController extends Controller
             } catch (\Exception) {
                 return [];
             }
+        });
+    }
+
+    private function fetchSimrsPasienRuangan(string $tglAwal, string $tglAkhir): array
+    {
+        $cacheKey = "simrs_pasien_ruangan_{$tglAwal}_{$tglAkhir}";
+        return Cache::remember($cacheKey, 1800, function () use ($tglAwal, $tglAkhir) {
+            $url = config('app.simrs_api_url', env('SIMRS_API_URL', ''));
+            $key = config('app.simrs_api_key', env('SIMRS_API_KEY', ''));
+            $ruanganList = config('app.simrs_ruangan', []);
+
+            if (!$ruanganList) return [];
+
+            $hari = max(1, (strtotime($tglAkhir) - strtotime($tglAwal)) / 86400 + 1);
+
+            $pasienMap = [];
+            if ($url && $key) {
+                foreach ($ruanganList as $ruang) {
+                    try {
+                        $response = Http::timeout(3)->get($url, [
+                            'type' => 'pasien_ruangan',
+                            'key' => $key,
+                            'ID_RUANGAN' => $ruang['id'],
+                        ]);
+
+                        $body = $response->json();
+                        if (($body['status'] ?? '') === 'success') {
+                            $pasienMap[$ruang['id']] = (int) ($body['data']['total_data'] ?? 0);
+                        }
+                    } catch (\Exception) {
+                        continue;
+                    }
+                }
+            }
+
+            $hasil = [];
+            foreach ($ruanganList as $ruang) {
+                $pasien = $pasienMap[$ruang['id']] ?? 0;
+                $tt = (int) $ruang['tt'];
+                $bor = $tt > 0 ? round(($pasien / ($tt * $hari)) * 100, 2) : 0;
+
+                $hasil[] = [
+                    'id_ruangan' => $ruang['id'],
+                    'nama' => $ruang['nama'],
+                    'tt' => $tt,
+                    'pasien' => $pasien,
+                    'bor' => $bor,
+                ];
+            }
+            return $hasil;
         });
     }
 }

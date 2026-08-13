@@ -22,6 +22,8 @@ class InsidenController extends Controller
         }
         if ($request->jenis_insiden) $query->where('jenis_insiden', $request->jenis_insiden);
         if ($request->grading_risiko) $query->where('grading_risiko', $request->grading_risiko);
+        if ($request->dampak_pasien) $query->where('dampak_pasien', str_replace(' ', '_', $request->dampak_pasien));
+        if ($request->probabilitas) $query->where('probabilitas', str_replace(' ', '_', $request->probabilitas));
         if ($request->tgl_awal) $query->whereDate('tgl_kejadian', '>=', $request->tgl_awal);
         if ($request->tgl_akhir) $query->whereDate('tgl_kejadian', '<=', $request->tgl_akhir);
 

@@ -15,7 +15,7 @@ class UpdateUserRequest extends FormRequest
             'is_active' => 'sometimes|boolean',
             'password' => 'sometimes|string',
             'modules' => 'sometimes|array',
-            'modules.*' => 'string|in:dashboard,komplain,insiden,bor,waktu_tunggu,users',
+            'modules.*' => 'string|in:dashboard,komplain,insiden,bor,waktu_tunggu,users,canvas_edit',
         ];
     }
 }

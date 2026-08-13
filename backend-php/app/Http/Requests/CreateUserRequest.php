@@ -15,7 +15,7 @@ class CreateUserRequest extends FormRequest
             'full_name' => 'required|string|max:100',
             'role' => 'sometimes|string|in:admin,petugas,viewer',
             'modules' => 'sometimes|array',
-            'modules.*' => 'string|in:dashboard,komplain,insiden,bor,waktu_tunggu,users',
+            'modules.*' => 'string|in:dashboard,komplain,insiden,bor,waktu_tunggu,users,canvas_edit',
         ];
     }
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { komplainAPI } from '../api/client';
 import type { Komplain, PageResponse } from '../types';
 import { useAuth } from '../api/AuthContext';
@@ -13,13 +13,16 @@ function formatDate( dateStr: string) {
 }
 
 export default function KomplainList() {
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState<PageResponse<Komplain> | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const [filterGrading, setFilterGrading] = useState('');
-  const [filterInstalasi, setFilterInstalasi] = useState('');
-  const [tglAwal, setTglAwal] = useState(today);
-  const [tglAkhir, setTglAkhir] = useState(today);
+  const [filterGrading, setFilterGrading] = useState(searchParams.get('grading') || '');
+  const [filterInstalasi, setFilterInstalasi] = useState(searchParams.get('instalasi') || '');
+  const [filterSarana, setFilterSarana] = useState(searchParams.get('sarana') || '');
+  const [filterStatus, setFilterStatus] = useState(searchParams.get('status_waktu') || '');
+  const [tglAwal, setTglAwal] = useState(searchParams.get('tgl_awal') || today());
+  const [tglAkhir, setTglAkhir] = useState(searchParams.get('tgl_akhir') || today());
   const [showPeriod, setShowPeriod] = useState(false);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -27,12 +30,12 @@ export default function KomplainList() {
 
   const fetchData = () => {
     setLoading(true);
-    komplainAPI.list({ page, size: 20, search: search || undefined, grading: filterGrading || undefined, instalasi: filterInstalasi || undefined, tgl_awal: tglAwal, tgl_akhir: tglAkhir })
+    komplainAPI.list({ page, size: 20, search: search || undefined, grading: filterGrading || undefined, instalasi: filterInstalasi || undefined, sarana: filterSarana || undefined, status_waktu: filterStatus || undefined, tgl_awal: tglAwal, tgl_akhir: tglAkhir })
       .then((res) => setData(res.data))
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchData(); }, [page, filterGrading, filterInstalasi, tglAwal, tglAkhir]);
+  useEffect(() => { fetchData(); }, [page, filterGrading, filterInstalasi, filterSarana, filterStatus, tglAwal, tglAkhir]);
 
   const handleDelete = async (id: number) => {
     if (!confirm('Hapus komplain ini?')) return;
@@ -47,7 +50,7 @@ export default function KomplainList() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Komplain Pasien</h1>
         {canEdit && (
-          <button onClick={() => navigate('/komplain/new')} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+          <button onClick={() => navigate('/komplain/new')} className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium">
             + Tambah Komplain
           </button>
         )}
@@ -69,6 +72,22 @@ export default function KomplainList() {
           <option value="Ranap">Ranap</option>
           <option value="IRJ">IRJ</option>
           <option value="IGD">IGD</option>
+          <option value="Penunjang">Penunjang</option>
+          <option value="Manajemen">Manajemen</option>
+        </select>
+        <select value={filterSarana} onChange={(e) => { setFilterSarana(e.target.value); setPage(1); }}
+          className="px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
+          <option value="">Semua Sarana</option>
+          <option value="Langsung">Langsung</option>
+          <option value="Hallo Murjani">Hallo Murjani</option>
+          <option value="Kotak Saran">Kotak Saran</option>
+          <option value="Unit Handling Komplain">Unit Handling Komplain</option>
+        </select>
+        <select value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
+          className="px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
+          <option value="">Semua Status Waktu</option>
+          <option value="<60 Menit">&lt; 60 Menit</option>
+          <option value=">60 Menit">&gt; 60 Menit</option>
         </select>
         <div className="relative">
           <button onClick={() => setShowPeriod(!showPeriod)} className="px-3 py-2 border rounded-lg text-sm flex items-center gap-1" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>

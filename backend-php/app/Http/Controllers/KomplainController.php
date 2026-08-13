@@ -22,7 +22,23 @@ class KomplainController extends Controller
         }
         if ($request->instalasi) $query->where('instalasi', $request->instalasi);
         if ($request->grading) $query->where('grading', $request->grading);
-        if ($request->sarana) $query->where('sarana_komplain', $request->sarana);
+        if ($request->sarana) {
+            $saranaVal = match($request->sarana) {
+                'Hallo Murjani' => 'Hallo_Murjani',
+                'Kotak Saran' => 'Kotak_Saran',
+                'Unit Handling Komplain' => 'Unit_Handling_Komplain',
+                default => $request->sarana,
+            };
+            $query->where('sarana_komplain', $saranaVal);
+        }
+        if ($request->status_waktu) {
+            $statusVal = match($request->status_waktu) {
+                '<60 Menit' => 'kurang_60',
+                '>60 Menit' => 'lebih_60',
+                default => $request->status_waktu,
+            };
+            $query->where('status_waktu', $statusVal);
+        }
         if ($request->tgl_awal) $query->whereDate('tanggal_diterima', '>=', $request->tgl_awal);
         if ($request->tgl_akhir) $query->whereDate('tanggal_diterima', '<=', $request->tgl_akhir);
 
@@ -78,7 +94,7 @@ class KomplainController extends Controller
 
     private function format($k): array
     {
-        $saranaMap = ['Langsung' => 'Langsung', 'Hallo_Murjani' => 'Hallo Murjani', 'Kotak_Saran' => 'Kotak Saran'];
+        $saranaMap = ['Langsung' => 'Langsung', 'Hallo_Murjani' => 'Hallo Murjani', 'Kotak_Saran' => 'Kotak Saran', 'Unit_Handling_Komplain' => 'Unit Handling Komplain'];
         $statusMap = ['kurang_60' => '<60 Menit', 'lebih_60' => '>60 Menit'];
 
         return [

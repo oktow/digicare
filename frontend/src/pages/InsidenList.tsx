@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { insidenAPI } from '../api/client';
 import type { Insiden, PageResponse } from '../types';
 import { useAuth } from '../api/AuthContext';
@@ -12,14 +12,21 @@ function formatDate( dateStr: string) {
   return `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+const DAMPAK_OPTIONS = ['Tidak_Ada', 'Cedera_Ringan', 'Cedera_Sedang', 'Cedera_Berat', 'Kematian'];
+const PROBABILITAS_OPTIONS = ['Sangat_Jarang', 'Jarang', 'Mungkin', 'Sering', 'Sangat_Sering'];
+const labelDampak = (v: string) => v.replace(/_/g, ' ');
+
 export default function InsidenList() {
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState<PageResponse<Insiden> | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const [filterJenis, setFilterJenis] = useState('');
-  const [filterGrading, setFilterGrading] = useState('');
-  const [tglAwal, setTglAwal] = useState(today);
-  const [tglAkhir, setTglAkhir] = useState(today);
+  const [filterJenis, setFilterJenis] = useState(searchParams.get('jenis_insiden') || '');
+  const [filterGrading, setFilterGrading] = useState(searchParams.get('grading_risiko') || '');
+  const [filterDampak, setFilterDampak] = useState(searchParams.get('dampak_pasien') || '');
+  const [filterProb, setFilterProb] = useState(searchParams.get('probabilitas') || '');
+  const [tglAwal, setTglAwal] = useState(searchParams.get('tgl_awal') || today());
+  const [tglAkhir, setTglAkhir] = useState(searchParams.get('tgl_akhir') || today());
   const [showPeriod, setShowPeriod] = useState(false);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -27,12 +34,12 @@ export default function InsidenList() {
 
   const fetchData = () => {
     setLoading(true);
-    insidenAPI.list({ page, size: 20, search: search || undefined, jenis_insiden: filterJenis || undefined, grading_risiko: filterGrading || undefined, tgl_awal: tglAwal, tgl_akhir: tglAkhir })
+    insidenAPI.list({ page, size: 20, search: search || undefined, jenis_insiden: filterJenis || undefined, grading_risiko: filterGrading || undefined, dampak_pasien: filterDampak || undefined, probabilitas: filterProb || undefined, tgl_awal: tglAwal, tgl_akhir: tglAkhir })
       .then((res) => setData(res.data))
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchData(); }, [page, filterJenis, filterGrading, tglAwal, tglAkhir]);
+  useEffect(() => { fetchData(); }, [page, filterJenis, filterGrading, filterDampak, filterProb, tglAwal, tglAkhir]);
 
   const handleDelete = async (id: number) => {
     if (!confirm('Hapus insiden ini?')) return;
@@ -54,7 +61,7 @@ export default function InsidenList() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold" style={SText}>Insiden Keselamatan Pasien</h1>
         {canEdit && (
-          <button onClick={() => navigate('/insiden/new')} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+          <button onClick={() => navigate('/insiden/new')} className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium">
             + Tambah Insiden
           </button>
         )}
@@ -69,6 +76,14 @@ export default function InsidenList() {
         <select value={filterGrading} onChange={(e) => { setFilterGrading(e.target.value); setPage(1); }} className="px-3 py-2 border rounded-lg text-sm" style={SInput}>
           <option value="">Semua Grading</option>
           <option value="Biru">Biru</option><option value="Hijau">Hijau</option><option value="Kuning">Kuning</option><option value="Merah">Merah</option>
+        </select>
+        <select value={filterDampak} onChange={(e) => { setFilterDampak(e.target.value); setPage(1); }} className="px-3 py-2 border rounded-lg text-sm" style={SInput}>
+          <option value="">Semua Dampak</option>
+          {DAMPAK_OPTIONS.map(v => <option key={v} value={v}>{labelDampak(v)}</option>)}
+        </select>
+        <select value={filterProb} onChange={(e) => { setFilterProb(e.target.value); setPage(1); }} className="px-3 py-2 border rounded-lg text-sm" style={SInput}>
+          <option value="">Semua Probabilitas</option>
+          {PROBABILITAS_OPTIONS.map(v => <option key={v} value={v}>{labelDampak(v)}</option>)}
         </select>
         <div className="relative">
           <button onClick={() => setShowPeriod(!showPeriod)} className="px-3 py-2 border rounded-lg text-sm flex items-center gap-1" style={{ ...SInput }}>
@@ -116,7 +131,7 @@ export default function InsidenList() {
                   <td className="p-3">{i.tgl_kejadian || '-'}</td>
                   <td className="p-3"><span className="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-xs font-medium">{i.jenis_insiden || '-'}</span></td>
                   <td className="p-3 truncate max-w-[120px]">{i.unit_tempat_insiden || '-'}</td>
-                  <td className="p-3">{i.dampak_pasien || '-'}</td>
+                  <td className="p-3">{i.dampak_pasien ? labelDampak(i.dampak_pasien) : '-'}</td>
                   <td className="p-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${i.grading_risiko === 'Biru' ? 'bg-blue-100 text-blue-700' : i.grading_risiko === 'Hijau' ? 'bg-green-100 text-green-700' : i.grading_risiko === 'Kuning' ? 'bg-yellow-100 text-yellow-700' : i.grading_risiko === 'Merah' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{i.grading_risiko || '-'}</span>
                   </td>

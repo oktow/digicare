@@ -2,6 +2,23 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { komplainAPI } from '../api/client';
 
+const KATEGORI_OPTIONS = [
+  { value: 'Kematian', label: 'Kematian', grading: 'Merah' },
+  { value: 'Polisi', label: 'Polisi', grading: 'Merah' },
+  { value: 'Pengadilan', label: 'Pengadilan', grading: 'Merah' },
+  { value: 'Kerugian_Materiil', label: 'Kerugian Materiil', grading: 'Merah' },
+  { value: 'Mengancam_Sistem', label: 'Mengancam Sistem', grading: 'Merah' },
+  { value: 'Pemberitaan_Media', label: 'Pemberitaan Media', grading: 'Kuning' },
+  { value: 'Potensi_Kerugian_Immateriil', label: 'Potensi Kerugian Immateriil', grading: 'Kuning' },
+  { value: 'Tanpa_Kerugian', label: 'Tidak Menimbulkan Kerugian Materiil & Immateriil', grading: 'Hijau' },
+];
+
+const GRADING_STYLE: Record<string, { bg: string; fg: string }> = {
+  Hijau: { bg: '#22c55e', fg: '#ffffff' },
+  Kuning: { bg: '#eab308', fg: '#000000' },
+  Merah: { bg: '#ef4444', fg: '#ffffff' },
+};
+
 export default function KomplainForm() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -12,6 +29,7 @@ export default function KomplainForm() {
     unit_ruang: '', komplain: '', perihal_telaah: '', sarana_komplain: 'Langsung',
     grading: 'Hijau', tindak_lanjut: '', tanggal_diselesaikan: '',
     status_waktu: '', bukti_tindak_lanjut: '', nama_petugas: '',
+    kategori_komplain: '',
   });
 
   useEffect(() => {
@@ -31,11 +49,15 @@ export default function KomplainForm() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
+  const grading = KATEGORI_OPTIONS.find(k => k.value === form.kategori_komplain)?.grading || form.grading || '';
+  const gs = grading ? GRADING_STYLE[grading] : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
       const payload = { ...form };
+      payload.grading = grading;
       payload.tanggal_diterima = payload.tanggal_diterima || null;
       payload.tanggal_diselesaikan = payload.tanggal_diselesaikan || null;
       if (isEdit) {
@@ -57,18 +79,24 @@ export default function KomplainForm() {
       <form onSubmit={handleSubmit} className="p-6 rounded-xl border space-y-4" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
         <div className="grid grid-cols-2 gap-4">
           <FormField label="Tanggal Diterima"><input type="date" name="tanggal_diterima" value={form.tanggal_diterima} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} /></FormField>
-          <FormField label="Instalasi"><select name="instalasi" value={form.instalasi} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}><option value="IRJ">IRJ</option><option value="Ranap">Ranap</option><option value="IGD">IGD</option></select></FormField>
+          <FormField label="Instalasi"><select name="instalasi" value={form.instalasi} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}><option value="IRJ">IRJ</option><option value="Ranap">Ranap</option><option value="IGD">IGD</option><option value="Penunjang">Penunjang</option><option value="Manajemen">Manajemen</option></select></FormField>
         </div>
         <FormField label="Nama Pasien"><input type="text" name="nama" value={form.nama} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} /></FormField>
         <FormField label="Alamat"><input type="text" name="alamat" value={form.alamat} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} /></FormField>
         <div className="grid grid-cols-2 gap-4">
           <FormField label="Unit/Ruang"><input type="text" name="unit_ruang" value={form.unit_ruang} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} /></FormField>
-          <FormField label="Sarana Komplain"><select name="sarana_komplain" value={form.sarana_komplain} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}><option value="Langsung">Langsung</option><option value="Hallo Murjani">Hallo Murjani</option><option value="Kotak Saran">Kotak Saran</option></select></FormField>
+          <FormField label="Sarana Komplain"><select name="sarana_komplain" value={form.sarana_komplain} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}><option value="Langsung">Langsung</option><option value="Hallo Murjani">Hallo Murjani</option><option value="Kotak Saran">Kotak Saran</option><option value="Unit Handling Komplain">Unit Handling Komplain</option></select></FormField>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <FormField label="Grading"><select name="grading" value={form.grading} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}><option value="Hijau">Hijau</option><option value="Kuning">Kuning</option><option value="Merah">Merah</option></select></FormField>
+          <FormField label="Kategori / Dampak Komplain"><select name="kategori_komplain" value={form.kategori_komplain} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}><option value="">Pilih</option>{KATEGORI_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></FormField>
           <FormField label="Nama Petugas"><input type="text" name="nama_petugas" value={form.nama_petugas} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} /></FormField>
         </div>
+        <FormField label="Grading Komplain (otomatis)">
+          <div className="w-full rounded-lg text-center font-bold text-sm py-3 transition-all"
+            style={gs ? { background: gs.bg, color: gs.fg, border: '1px solid ' + gs.bg } : { background: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px dashed var(--border-color)' }}>
+            {grading ? `${grading.toUpperCase()} (${grading === 'Hijau' ? 'Ringan' : grading === 'Kuning' ? 'Sedang' : 'Sangat Berat'})` : '- Belum Dihitung'}
+          </div>
+        </FormField>
         <FormField label="Isi Komplain"><textarea name="komplain" value={form.komplain} onChange={handleChange} rows={3} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} /></FormField>
         <FormField label="Perihal/Telaah"><textarea name="perihal_telaah" value={form.perihal_telaah} onChange={handleChange} rows={2} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} /></FormField>
         <FormField label="Tindak Lanjut"><textarea name="tindak_lanjut" value={form.tindak_lanjut} onChange={handleChange} rows={2} className="w-full px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} /></FormField>

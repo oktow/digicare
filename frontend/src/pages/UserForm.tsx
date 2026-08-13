@@ -129,7 +129,7 @@ export default function UserForm() {
           </div>
         </div>
         <div className="flex gap-3 pt-4">
-          <button type="submit" disabled={loading} className="text-white px-6 py-2.5 rounded-lg text-sm font-medium disabled:opacity-50" style={{ background: '#2563eb' }}>
+          <button type="submit" disabled={loading} className="btn btn-primary px-6 py-2.5 rounded-lg text-sm font-medium disabled:opacity-50">
             {loading ? 'Menyimpan...' : 'Simpan'}
           </button>
           <button type="button" onClick={() => navigate('/users')} className="px-6 py-2.5 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>Batal</button>

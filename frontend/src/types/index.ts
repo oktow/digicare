@@ -126,6 +126,7 @@ export interface DashboardStats {
   pasien_dirawat?: number;
   ttidur?: number;
   jml_hari?: number;
+  bor_per_ruangan?: { id_ruangan: string; nama: string; tt: number; pasien: number; bor: number }[];
 }
 
 export interface IndikatorItem {
