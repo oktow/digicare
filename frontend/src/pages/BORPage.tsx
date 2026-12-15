@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { borAPI } from '../api/client';
 import type { BOR } from '../types';
 import { useAuth } from '../api/AuthContext';
-import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, LabelList } from 'recharts';
 
 export default function BORPage() {
   const [data, setData] = useState<BOR[]>([]);
@@ -72,12 +72,12 @@ export default function BORPage() {
           <div className="p-4 rounded-xl border" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
             <h3 className="text-sm font-semibold mb-3" style={{ color: 'var(--text-primary)' }}>Trend BOR</h3>
             <ResponsiveContainer width="100%" height={250}>
-              <LineChart data={data}>
+              <LineChart data={data} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="tanggal" tick={{ fontSize: 10 }} />
                 <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
                 <Tooltip />
-                <Line type="monotone" dataKey="bor_percent" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} name="BOR %" />
+                <Line type="monotone" dataKey="bor_percent" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} name="BOR %"><LabelList dataKey="bor_percent" position="top" fontSize={10} fill="#22c55e" formatter={(v) => `${v}%`} /></Line>
               </LineChart>
             </ResponsiveContainer>
           </div>

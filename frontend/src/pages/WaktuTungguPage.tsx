@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { waktuTungguAPI } from '../api/client';
 import type { WaktuTunggu } from '../types';
 import { useAuth } from '../api/AuthContext';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList } from 'recharts';
 
 export default function WaktuTungguPage() {
   const [data, setData] = useState<WaktuTunggu[]>([]);
@@ -86,12 +86,12 @@ export default function WaktuTungguPage() {
           <div className="p-4 rounded-xl border" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
             <h3 className="text-sm font-semibold mb-3" style={{ color: 'var(--text-primary)' }}>Rata-rata Waktu Tunggu</h3>
             <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={data}>
+              <BarChart data={data} margin={{ top: 18, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="tanggal" tick={{ fontSize: 10 }} />
                 <YAxis tickFormatter={(v) => `${v} mnt`} />
                 <Tooltip />
-                <Bar dataKey="rata_rata_menit" fill="#eab308" radius={[4, 4, 0, 0]} name="Rata-rata (menit)" />
+                <Bar dataKey="rata_rata_menit" fill="#eab308" radius={[4, 4, 0, 0]} name="Rata-rata (menit)"><LabelList dataKey="rata_rata_menit" position="top" fontSize={10} fill="var(--text-secondary)" /></Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>

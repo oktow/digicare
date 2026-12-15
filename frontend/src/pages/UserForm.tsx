@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { authAPI } from '../api/client';
+import { useAuth } from '../api/AuthContext';
 
 const ALL_MODULES = [
   { key: 'dashboard', label: 'Dashboard' },
@@ -9,10 +10,11 @@ const ALL_MODULES = [
   { key: 'bor', label: 'BOR' },
   { key: 'waktu_tunggu', label: 'Waktu Tunggu' },
   { key: 'users', label: 'Manajemen User' },
+  { key: 'canvas_edit', label: 'Data Pendukung' },
 ];
 
 const DEFAULT_MODULES: Record<string, string[]> = {
-  admin: ['dashboard', 'komplain', 'insiden', 'bor', 'waktu_tunggu', 'users'],
+  admin: ['dashboard', 'komplain', 'insiden', 'bor', 'waktu_tunggu', 'users', 'canvas_edit'],
   petugas: ['dashboard', 'komplain', 'insiden', 'bor', 'waktu_tunggu'],
   viewer: ['dashboard'],
 };
@@ -20,6 +22,7 @@ const DEFAULT_MODULES: Record<string, string[]> = {
 export default function UserForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user: currentUser, refreshUser } = useAuth();
   const isEdit = !!id;
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
@@ -43,8 +46,11 @@ export default function UserForm() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
-    if (name === 'role' && !isEdit) {
-      setModules(DEFAULT_MODULES[value] ?? []);
+    if (name === 'role') {
+      setModules((prev) => {
+        const next = isEdit ? prev : (DEFAULT_MODULES[value] ?? []);
+        return value === 'admin' ? next : next.filter((module) => module !== 'users');
+      });
     }
   };
 
@@ -62,6 +68,11 @@ export default function UserForm() {
       if (form.password) payload.password = form.password;
       if (isEdit) {
         await authAPI.updateUser(Number(id), payload);
+        if (Number(id) === currentUser?.id) {
+          await refreshUser();
+          navigate('/');
+          return;
+        }
       } else {
         payload.username = form.username;
         await authAPI.createUser(payload);
@@ -115,7 +126,7 @@ export default function UserForm() {
         <div>
           <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Akses Module</label>
           <div className="space-y-2">
-            {ALL_MODULES.map((m) => (
+            {ALL_MODULES.filter((m) => m.key !== 'users' || form.role === 'admin').map((m) => (
               <label key={m.key} className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: 'var(--text-primary)' }}>
                 <input
                   type="checkbox"

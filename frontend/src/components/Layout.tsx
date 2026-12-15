@@ -4,13 +4,20 @@ import { useAuth } from '../api/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import ChangePasswordModal from './ChangePasswordModal';
 import SupportRowsModal from './SupportRowsModal';
-import { DashboardIcon, ClipboardIcon, AlertIcon, UsersIcon, LayersIcon, PaletteIcon, LogoutIcon, LockIcon } from './icons';
+import { DashboardIcon, ClipboardIcon, AlertIcon, UsersIcon, LayersIcon, PaletteIcon, LogoutIcon, LockIcon, ArrowLeftIcon, ReportIcon } from './icons';
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: DashboardIcon, module: 'dashboard' },
   { path: '/komplain', label: 'Komplain', icon: ClipboardIcon, module: 'komplain' },
   { path: '/insiden', label: 'Insiden', icon: AlertIcon, module: 'insiden' },
 ];
+
+function getBackTarget(pathname: string): string {
+  if (/^\/komplain\/(new|\d+)$/.test(pathname)) return '/komplain';
+  if (/^\/insiden\/(new|\d+)$/.test(pathname)) return '/insiden';
+  if (/^\/users\/(new|\d+\/edit)$/.test(pathname)) return '/users';
+  return '/';
+}
 
 function HamburgerButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
@@ -39,6 +46,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [showThemeMenu, setShowThemeMenu] = useState(false);
   const [showSupportRows, setShowSupportRows] = useState(false);
+  const [showLaporanMenu, setShowLaporanMenu] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const closeSidebar = useCallback(() => {
@@ -69,11 +77,14 @@ export default function Layout({ children }: { children: ReactNode }) {
   };
 
   const modules = user?.modules ?? [];
+  const showBackButton = location.pathname !== '/';
 
   const visibleNavItems = useMemo(
-    () => navItems.filter((item) => modules.length === 0 || modules.includes(item.module)),
+    () => navItems.filter((item) => modules.includes(item.module)),
     [modules]
   );
+  const laporanActive = location.pathname.startsWith('/laporan');
+  const laporanOpen = showLaporanMenu || laporanActive;
 
   const renderNavButton = (label: string, Icon: any, onClick: () => void, active: boolean) => (
     <button
@@ -113,8 +124,36 @@ export default function Layout({ children }: { children: ReactNode }) {
             {visibleNavItems.map((item) => renderNavButton(
               item.label, item.icon, () => navigateAndClose(item.path), location.pathname === item.path
             ))}
-            {renderNavButton('User', UsersIcon, () => navigateAndClose('/users'), location.pathname === '/users')}
-            {renderNavButton('Data Pendukung', LayersIcon, () => setShowSupportRows(true), false)}
+            {user?.role === 'admin' && (
+              <div>
+                <button
+                  onClick={() => setShowLaporanMenu(!laporanOpen)}
+                  className="w-full rounded-md text-sm font-medium transition-colors flex items-center px-3 py-2.5"
+                  style={{ background: laporanActive ? 'var(--active-bg)' : 'transparent', color: laporanActive ? 'var(--active-text)' : 'var(--nav-text)' }}
+                  onMouseEnter={(e) => { if (!laporanActive) e.currentTarget.style.background = 'var(--hover-bg)'; }}
+                  onMouseLeave={(e) => { if (!laporanActive) e.currentTarget.style.background = 'transparent'; }}
+                >
+                  <ReportIcon className="mr-2.5" size={19} />
+                  <span className="flex-1 text-left">Laporan</span>
+                  <span className="text-xs">{laporanOpen ? '-' : '+'}</span>
+                </button>
+                {laporanOpen && (
+                  <button
+                    onClick={() => navigateAndClose('/laporan/terverifikasi')}
+                    className="w-full rounded-md text-sm transition-colors flex items-center pl-9 pr-3 py-2"
+                    style={{ background: location.pathname === '/laporan/terverifikasi' ? 'var(--active-bg)' : 'transparent', color: location.pathname === '/laporan/terverifikasi' ? 'var(--active-text)' : 'var(--nav-text)' }}
+                    onMouseEnter={(e) => { if (location.pathname !== '/laporan/terverifikasi') e.currentTarget.style.background = 'var(--hover-bg)'; }}
+                    onMouseLeave={(e) => { if (location.pathname !== '/laporan/terverifikasi') e.currentTarget.style.background = 'transparent'; }}
+                  >
+                    Laporan Terverifikasi
+                  </button>
+                )}
+              </div>
+            )}
+            {user?.role === 'admin' && modules.includes('users') &&
+              renderNavButton('Manajemen User', UsersIcon, () => navigateAndClose('/users'), location.pathname === '/users')}
+            {modules.includes('canvas_edit') &&
+              renderNavButton('Data Pendukung', LayersIcon, () => setShowSupportRows(true), false)}
           </nav>
 
           <div className="p-2 border-t space-y-1.5" style={{ borderColor: 'var(--sidebar-border)' }}>
@@ -172,7 +211,25 @@ export default function Layout({ children }: { children: ReactNode }) {
         </aside>
 
         <main className="flex-1 overflow-auto">
-          <div className="p-6">{children}</div>
+          <div className="p-6">
+            {showBackButton && (
+              <button
+                type="button"
+                onClick={() => navigate(getBackTarget(location.pathname))}
+                className="mb-4 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-opacity hover:opacity-80"
+                style={{
+                  background: 'var(--bg-card)',
+                  borderColor: 'var(--border-color)',
+                  color: 'var(--text-primary)',
+                }}
+                aria-label="Kembali ke halaman sebelumnya"
+              >
+                <ArrowLeftIcon size={17} />
+                <span>Kembali</span>
+              </button>
+            )}
+            {children}
+          </div>
         </main>
       </div>
 

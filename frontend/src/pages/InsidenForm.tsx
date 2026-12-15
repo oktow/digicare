@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { insidenAPI } from '../api/client';
+import { useAuth } from '../api/AuthContext';
 
 const inputStyle = { background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' } as const;
 
@@ -34,9 +35,16 @@ const JENIS_INSIDEN_OPTIONS: Record<string, string> = {
 
 const SPESIALISASI_OPTIONS = ['Penyakit_Dalam', 'Anak', 'Bedah', 'Obgyn', 'THT', 'Mata', 'Saraf', 'Anastesi', 'Kulit', 'Jantung', 'Paru', 'Jiwa'];
 
+const INVESTIGATION_FIELDS = [
+  'no_investigasi', 'penyebab_langsung', 'akar_masalah', 'rekomendasi',
+  'tindak_lanjut_investigasi', 'ketua_tim', 'anggota_tim', 'tanggal_investigasi',
+  'status_investigasi',
+] as const;
+
 export default function InsidenForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const isEdit = !!id;
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState<any>({
@@ -71,12 +79,22 @@ export default function InsidenForm() {
 
   const grading = computeGrading(form.dampak_pasien, form.probabilitas) || form.grading_risiko || '';
   const gs = grading ? GRADING_STYLE[grading] : null;
+  const canCreate = user?.role === 'admin' || user?.role === 'petugas';
+  const canEditEntry = user?.role === 'admin' ||
+    (user?.role === 'petugas' && form.created_by != null && Number(form.created_by) === user.id);
+  const isVerified = isEdit && !!form.is_verified;
+  const isReadOnly = isVerified || (isEdit ? !canEditEntry : !canCreate);
+  const pageTitle = isEdit
+    ? (isReadOnly ? (isVerified ? 'Lihat Insiden (Terverifikasi)' : 'Lihat Insiden') : 'Edit Insiden')
+    : 'Tambah Insiden';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnly) return;
     setLoading(true);
     try {
-      const payload = { ...form, grading_risiko: grading, tgl_masuk_rs: form.tgl_masuk_rs || null, tgl_kejadian: form.tgl_kejadian || null, waktu_insiden: form.waktu_insiden || null, spesialisasi: form.spesialisasi === 'Lainnya' ? form.spesialisasi_lainnya : form.spesialisasi, pelapor: form.pelapor === 'Lainnya' ? form.pelapor_lainnya : form.pelapor, tipe_pasien: form.tipe_pasien === 'Lainnya' ? form.tipe_pasien_lainnya : form.tipe_pasien };
+      const payload: any = { ...form, grading_risiko: grading, tgl_masuk_rs: form.tgl_masuk_rs || null, tgl_kejadian: form.tgl_kejadian || null, waktu_insiden: form.waktu_insiden || null, spesialisasi: form.spesialisasi === 'Lainnya' ? form.spesialisasi_lainnya : form.spesialisasi, pelapor: form.pelapor === 'Lainnya' ? form.pelapor_lainnya : form.pelapor, tipe_pasien: form.tipe_pasien === 'Lainnya' ? form.tipe_pasien_lainnya : form.tipe_pasien };
+      INVESTIGATION_FIELDS.forEach((key) => { delete payload[key]; });
       if (isEdit) await insidenAPI.update(Number(id), payload);
       else await insidenAPI.create(payload);
       navigate('/insiden');
@@ -86,8 +104,23 @@ export default function InsidenForm() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6" style={{ color: 'var(--text-primary)' }}>{isEdit ? 'Edit Insiden' : 'Tambah Insiden'}</h1>
+      <h1 className="text-2xl font-bold mb-6" style={{ color: 'var(--text-primary)' }}>{pageTitle}</h1>
       <form onSubmit={handleSubmit} className="p-6 rounded-xl border space-y-4" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
+        {isReadOnly && (
+          <div
+            className="px-4 py-3 rounded-lg border text-sm"
+            style={isVerified
+              ? { background: '#f0fdf4', borderColor: '#bbf7d0', color: '#166534' }
+              : { background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+          >
+            {isVerified
+              ? `Data ini sudah diverifikasi${form.verified_by_name ? ` oleh ${form.verified_by_name}` : ''}${form.verified_at ? ` pada ${new Date(form.verified_at).toLocaleString('id-ID')}` : ''}. Batalkan verifikasi untuk mengubah.`
+              : isEdit
+                ? 'Mode lihat: data ini hanya dapat diubah oleh admin atau petugas yang membuatnya.'
+                : 'Anda tidak memiliki izin untuk menambah data insiden.'}
+          </div>
+        )}
+        <fieldset disabled={isReadOnly} className="space-y-4 disabled:opacity-75">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Nama Pasien*"><input type="text" name="nama_pasien" value={form.nama_pasien} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={inputStyle} required /></Field>
           <Field label="No RM"><input type="text" name="no_rm" value={form.no_rm} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" style={inputStyle} /></Field>
@@ -137,9 +170,12 @@ export default function InsidenForm() {
             <label className="flex items-center gap-1 text-sm" style={{ color: 'var(--text-primary)' }}><input type="radio" name="pernah_terjadi_sebelumnya" checked={form.pernah_terjadi_sebelumnya === false} onChange={() => setForm({...form, pernah_terjadi_sebelumnya: false})} className="mr-1" /> Tidak</label>
           </div>
         </Field>
+        </fieldset>
         <div className="flex gap-3 pt-4">
-          <button type="submit" disabled={loading} className="text-white px-6 py-2.5 rounded-lg text-sm font-medium disabled:opacity-50" style={{ background: '#2563eb' }}>{loading ? 'Menyimpan...' : 'Simpan'}</button>
-          <button type="button" onClick={() => navigate('/insiden')} className="px-6 py-2.5 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>Batal</button>
+          {!isReadOnly && (
+            <button type="submit" disabled={loading} className="text-white px-6 py-2.5 rounded-lg text-sm font-medium disabled:opacity-50" style={{ background: '#2563eb' }}>{loading ? 'Menyimpan...' : 'Simpan'}</button>
+          )}
+          <button type="button" onClick={() => navigate('/insiden')} className="px-6 py-2.5 border rounded-lg text-sm" style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>{isReadOnly ? 'Kembali' : 'Batal'}</button>
         </div>
       </form>
     </div>

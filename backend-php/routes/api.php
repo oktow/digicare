@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IndikatorController;
 use App\Http\Controllers\InsidenController;
 use App\Http\Controllers\KomplainController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WaktuTungguController;
 use Illuminate\Support\Facades\Route;
@@ -25,7 +26,7 @@ Route::middleware(['jwt.auth'])->group(function () {
     Route::put('/auth/change-password', [AuthController::class, 'changePassword']);
 
     // Users (admin only)
-    Route::middleware('role:admin')->group(function () {
+    Route::middleware(['role:admin', 'module:users'])->group(function () {
         Route::post('/auth/users', [UserController::class, 'store']);
         Route::get('/auth/users', [UserController::class, 'index']);
         Route::get('/auth/users/{id}', [UserController::class, 'show']);
@@ -46,7 +47,11 @@ Route::middleware(['jwt.auth'])->group(function () {
         Route::post('/komplain', [KomplainController::class, 'store']);
         Route::put('/komplain/{id}', [KomplainController::class, 'update']);
     });
-    Route::delete('/komplain/{id}', [KomplainController::class, 'destroy'])->middleware('role:admin');
+    Route::middleware('role:admin')->group(function () {
+        Route::post('/komplain/{id}/verify', [KomplainController::class, 'verify']);
+        Route::post('/komplain/{id}/unverify', [KomplainController::class, 'unverify']);
+        Route::delete('/komplain/{id}', [KomplainController::class, 'destroy']);
+    });
 
     // Insiden
     Route::get('/insiden', [InsidenController::class, 'index']);
@@ -55,7 +60,16 @@ Route::middleware(['jwt.auth'])->group(function () {
         Route::post('/insiden', [InsidenController::class, 'store']);
         Route::put('/insiden/{id}', [InsidenController::class, 'update']);
     });
-    Route::delete('/insiden/{id}', [InsidenController::class, 'destroy'])->middleware('role:admin');
+    Route::middleware('role:admin')->group(function () {
+        Route::post('/insiden/{id}/verify', [InsidenController::class, 'verify']);
+        Route::post('/insiden/{id}/unverify', [InsidenController::class, 'unverify']);
+        Route::delete('/insiden/{id}', [InsidenController::class, 'destroy']);
+    });
+
+    // Laporan (admin only)
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/laporan/terverifikasi', [LaporanController::class, 'terverifikasi']);
+    });
 
     // BOR
     Route::get('/bor', [BORController::class, 'index']);
@@ -74,4 +88,3 @@ Route::middleware(['jwt.auth'])->group(function () {
     });
     Route::delete('/waktu-tunggu/{id}', [WaktuTungguController::class, 'destroy'])->middleware('role:admin');
 });
-

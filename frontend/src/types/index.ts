@@ -29,6 +29,10 @@ export interface Komplain {
   status_waktu?: string;
   bukti_tindak_lanjut?: string;
   nama_petugas?: string;
+  is_verified?: boolean;
+  verified_at?: string;
+  verified_by?: number;
+  verified_by_name?: string;
   created_by?: number;
   created_at?: string;
   updated_at?: string;
@@ -58,6 +62,19 @@ export interface Insiden {
   tindak_lanjut_oleh?: string;
   pernah_terjadi_sebelumnya?: boolean;
   grading_risiko?: string;
+  no_investigasi?: string;
+  penyebab_langsung?: string;
+  akar_masalah?: string;
+  rekomendasi?: string;
+  tindak_lanjut_investigasi?: string;
+  ketua_tim?: string;
+  anggota_tim?: string;
+  tanggal_investigasi?: string;
+  status_investigasi?: 'belum' | 'selesai' | 'tidak_perlu';
+  is_verified?: boolean;
+  verified_at?: string;
+  verified_by?: number;
+  verified_by_name?: string;
   created_by?: number;
   created_at?: string;
   updated_at?: string;
@@ -135,4 +152,21 @@ export interface IndikatorItem {
   suffix: string;
   source: string;
   group: string;
+}
+
+export interface LaporanVerifikasiItem {
+  jenis: 'Komplain' | 'Insiden';
+  id: number;
+  tanggal_kejadian?: string;
+  subjek?: string;
+  ringkasan?: string;
+  grading?: string;
+  verified_at?: string;
+  verified_by?: number;
+  verified_by_name?: string;
+  link: string;
+}
+export interface LaporanVerifikasiResponse {
+  items: LaporanVerifikasiItem[];
+  total: number;
 }

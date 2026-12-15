@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'jwt.auth' => \App\Http\Middleware\JwtMiddleware::class,
             'role' => \App\Http\Middleware\RoleMiddleware::class,
+            'module' => \App\Http\Middleware\ModuleMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

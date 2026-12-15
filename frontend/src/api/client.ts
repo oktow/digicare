@@ -46,6 +46,8 @@ export const komplainAPI = {
   create: (data: any) => api.post('/komplain', data),
   update: (id: number, data: any) => api.put(`/komplain/${id}`, data),
   delete: (id: number) => api.delete(`/komplain/${id}`),
+  verify: (id: number) => api.post(`/komplain/${id}/verify`),
+  unverify: (id: number) => api.post(`/komplain/${id}/unverify`),
 };
 
 export const insidenAPI = {
@@ -54,6 +56,12 @@ export const insidenAPI = {
   create: (data: any) => api.post('/insiden', data),
   update: (id: number, data: any) => api.put(`/insiden/${id}`, data),
   delete: (id: number) => api.delete(`/insiden/${id}`),
+  verify: (id: number) => api.post(`/insiden/${id}/verify`),
+  unverify: (id: number) => api.post(`/insiden/${id}/unverify`),
+};
+
+export const laporanAPI = {
+  terverifikasi: (params?: any) => api.get('/laporan/terverifikasi', { params }),
 };
 
 export const borAPI = {

@@ -3,6 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { komplainAPI } from '../api/client';
 import type { Komplain, PageResponse } from '../types';
 import { useAuth } from '../api/AuthContext';
+import { DownloadIcon } from '../components/icons';
+import { downloadKomplainPdf, fetchAllPages, formatPdfDate, readableValue } from '../utils/pdfExport';
+import { downloadKomplainExcel } from '../utils/excelExport';
 
 function today() { return new Date().toISOString().slice(0, 10); }
 
@@ -18,6 +21,7 @@ export default function KomplainList() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [filterGrading, setFilterGrading] = useState(searchParams.get('grading') || '');
+  const [filterUnit, setFilterUnit] = useState(searchParams.get('unit') || '');
   const [filterInstalasi, setFilterInstalasi] = useState(searchParams.get('instalasi') || '');
   const [filterSarana, setFilterSarana] = useState(searchParams.get('sarana') || '');
   const [filterStatus, setFilterStatus] = useState(searchParams.get('status_waktu') || '');
@@ -25,17 +29,19 @@ export default function KomplainList() {
   const [tglAkhir, setTglAkhir] = useState(searchParams.get('tgl_akhir') || today());
   const [showPeriod, setShowPeriod] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadingExcel, setDownloadingExcel] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const fetchData = () => {
     setLoading(true);
-    komplainAPI.list({ page, size: 20, search: search || undefined, grading: filterGrading || undefined, instalasi: filterInstalasi || undefined, sarana: filterSarana || undefined, status_waktu: filterStatus || undefined, tgl_awal: tglAwal, tgl_akhir: tglAkhir })
+    komplainAPI.list({ page, size: 20, search: search || undefined, grading: filterGrading || undefined, unit: filterUnit || undefined, instalasi: filterInstalasi || undefined, sarana: filterSarana || undefined, status_waktu: filterStatus || undefined, tgl_awal: tglAwal, tgl_akhir: tglAkhir })
       .then((res) => setData(res.data))
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchData(); }, [page, filterGrading, filterInstalasi, filterSarana, filterStatus, tglAwal, tglAkhir]);
+  useEffect(() => { fetchData(); }, [page, filterGrading, filterUnit, filterInstalasi, filterSarana, filterStatus, tglAwal, tglAkhir]);
 
   const handleDelete = async (id: number) => {
     if (!confirm('Hapus komplain ini?')) return;
@@ -43,22 +49,125 @@ export default function KomplainList() {
     fetchData();
   };
 
+  const handleVerify = async (id: number) => {
+    if (!confirm('Verifikasi komplain ini? Setelah diverifikasi, data tidak dapat diedit.')) return;
+    try {
+      await komplainAPI.verify(id);
+      fetchData();
+    } catch {
+      alert('Gagal memverifikasi data');
+    }
+  };
+
+  const handleUnverify = async (id: number) => {
+    if (!confirm('Batalkan verifikasi komplain ini? Data akan dapat diedit kembali.')) return;
+    try {
+      await komplainAPI.unverify(id);
+      fetchData();
+    } catch {
+      alert('Gagal membatalkan verifikasi');
+    }
+  };
+
   const canEdit = user?.role === 'admin' || user?.role === 'petugas';
+  const canEditEntry = (entry: Komplain) =>
+    user?.role === 'admin' ||
+    (user?.role === 'petugas' && entry.created_by != null && Number(entry.created_by) === user.id);
+
+  const getFilterParams = () => ({
+    search: search || undefined,
+    grading: filterGrading || undefined,
+    unit: filterUnit || undefined,
+    instalasi: filterInstalasi || undefined,
+    sarana: filterSarana || undefined,
+    status_waktu: filterStatus || undefined,
+    tgl_awal: tglAwal,
+    tgl_akhir: tglAkhir,
+  });
+
+  const getFilterDescription = () => {
+    const filters = [
+      `Periode ${formatPdfDate(tglAwal)} s.d. ${formatPdfDate(tglAkhir)}`,
+      search ? `Pencarian: ${search}` : '',
+      filterGrading ? `Grading: ${filterGrading}` : '',
+      filterUnit ? `Unit: ${filterUnit}` : '',
+      filterInstalasi ? `Instalasi: ${filterInstalasi}` : '',
+      filterSarana ? `Sarana: ${readableValue(filterSarana)}` : '',
+      filterStatus ? `Status waktu: ${readableValue(filterStatus)}` : '',
+    ].filter(Boolean);
+    return filters.join('; ');
+  };
+
+  const handleDownloadPdf = async () => {
+    setDownloading(true);
+    try {
+      const items = await fetchAllPages<Komplain>(komplainAPI.list, getFilterParams());
+      if (items.length === 0) {
+        alert('Tidak ada data komplain untuk diunduh sesuai filter.');
+        return;
+      }
+      await downloadKomplainPdf(items, getFilterDescription());
+    } catch {
+      alert('PDF komplain gagal dibuat. Silakan coba lagi.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleDownloadExcel = async () => {
+    setDownloadingExcel(true);
+    try {
+      const items = await fetchAllPages<Komplain>(komplainAPI.list, getFilterParams());
+      if (items.length === 0) {
+        alert('Tidak ada data komplain untuk diunduh sesuai filter.');
+        return;
+      }
+      await downloadKomplainExcel(items, getFilterDescription());
+    } catch {
+      alert('File Excel komplain gagal dibuat. Silakan coba lagi.');
+    } finally {
+      setDownloadingExcel(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Komplain Pasien</h1>
-        {canEdit && (
-          <button onClick={() => navigate('/komplain/new')} className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium">
-            + Tambah Komplain
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={downloading || loading || !data?.total}
+            className="inline-flex items-center gap-2 px-4 py-2 border rounded-lg text-sm font-medium disabled:opacity-50"
+            style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+          >
+            <DownloadIcon size={17} />
+            {downloading ? 'Menyiapkan PDF...' : 'Download PDF'}
           </button>
-        )}
+          <button
+            type="button"
+            onClick={handleDownloadExcel}
+            disabled={downloadingExcel || loading || !data?.total}
+            className="inline-flex items-center gap-2 px-4 py-2 border rounded-lg text-sm font-medium disabled:opacity-50"
+            style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+          >
+            <DownloadIcon size={17} />
+            {downloadingExcel ? 'Menyiapkan Excel...' : 'Download Excel'}
+          </button>
+          {canEdit && (
+            <button onClick={() => navigate('/komplain/new')} className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium">
+              + Tambah Komplain
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex gap-3 flex-wrap">
         <input type="text" placeholder="Cari nama/unit/komplain..." value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && fetchData()}
           className="px-3 py-2 border rounded-lg text-sm w-64" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} />
+        <input type="text" placeholder="Filter unit..." value={filterUnit} onChange={(e) => setFilterUnit(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && fetchData()}
+          className="px-3 py-2 border rounded-lg text-sm w-48" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} />
         <select value={filterGrading} onChange={(e) => { setFilterGrading(e.target.value); setPage(1); }}
           className="px-3 py-2 border rounded-lg text-sm" style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
           <option value="">Semua Grading</option>
@@ -126,6 +235,7 @@ export default function KomplainList() {
                 <th className="text-left p-3 font-medium" style={{ color: 'var(--text-secondary)' }}>Grading</th>
                 <th className="text-left p-3 font-medium" style={{ color: 'var(--text-secondary)' }}>Sarana</th>
                 <th className="text-left p-3 font-medium" style={{ color: 'var(--text-secondary)' }}>Petugas</th>
+                <th className="text-left p-3 font-medium" style={{ color: 'var(--text-secondary)' }}>Verifikasi</th>
                 <th className="text-right p-3 font-medium" style={{ color: 'var(--text-secondary)' }}>Aksi</th>
               </tr>
             </thead>
@@ -145,9 +255,30 @@ export default function KomplainList() {
                   </td>
                   <td className="p-3">{k.sarana_komplain || '-'}</td>
                   <td className="p-3">{k.nama_petugas || '-'}</td>
+                  <td className="p-3">
+                    {k.is_verified ? (
+                      <span
+                        title={`${k.verified_by_name || 'Admin'}${k.verified_at ? ' - ' + new Date(k.verified_at).toLocaleString('id-ID') : ''}`}
+                        className="px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700"
+                      >
+                        Terverifikasi
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">Belum</span>
+                    )}
+                  </td>
                   <td className="p-3 text-right">
-                    <button onClick={() => navigate(`/komplain/${k.id}`)} className="text-blue-600 hover:text-blue-800 mr-2">Edit</button>
+                    <button onClick={() => navigate(`/komplain/${k.id}`)} className="text-blue-600 hover:text-blue-800 mr-2">
+                      {canEditEntry(k) && !k.is_verified ? 'Edit' : 'Lihat'}
+                    </button>
                     {user?.role === 'admin' && (
+                      k.is_verified ? (
+                        <button onClick={() => handleUnverify(k.id)} className="text-amber-600 hover:text-amber-800 mr-2">Batalkan</button>
+                      ) : (
+                        <button onClick={() => handleVerify(k.id)} className="text-green-600 hover:text-green-800 mr-2">Verifikasi</button>
+                      )
+                    )}
+                    {user?.role === 'admin' && !k.is_verified && (
                       <button onClick={() => handleDelete(k.id)} className="text-red-600 hover:text-red-800">Hapus</button>
                     )}
                   </td>

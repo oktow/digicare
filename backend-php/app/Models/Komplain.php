@@ -18,6 +18,7 @@ class Komplain extends Model
     protected $casts = [
         'tanggal_diterima' => 'date:Y-m-d',
         'tanggal_diselesaikan' => 'date:Y-m-d',
+        'verified_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -25,5 +26,10 @@ class Komplain extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function verifier()
+    {
+        return $this->belongsTo(User::class, 'verified_by');
     }
 }

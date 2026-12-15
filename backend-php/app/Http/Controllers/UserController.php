@@ -58,9 +58,6 @@ class UserController extends Controller
         if ($request->filled('password')) {
             $data['password_hash'] = $this->jwt->hashPassword($request->password);
         }
-        if ($request->has('modules') && !$request->modules) {
-            $data['modules'] = User::defaultModulesForRole($user->role);
-        }
         $user->update($data);
 
         return response()->json($this->formatUser($user));

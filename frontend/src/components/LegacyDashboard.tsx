@@ -5,7 +5,7 @@ import { loadSupportRows } from './SupportRowsModal';
 import { useTheme } from '../contexts/ThemeContext';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell
+  PieChart, Pie, Cell, LabelList
 } from 'recharts';
 
 const PIE_COLORS_GRADING = ['#22c55e', '#eab308', '#f97316', '#ef4444', '#dc2626'];
@@ -22,6 +22,43 @@ const COLOR_BY_STATUS: Record<string, string> = { '<60 Menit': '#22c55e', '>60 M
 
 const pieFill = (map: Record<string, string>, fallback: string[]) => (entry: { name?: string }, i: number) =>
   (entry.name && map[entry.name]) || fallback[i % fallback.length];
+
+const labelStyle = { fontSize: 8, fill: 'var(--text-secondary)' };
+
+type PieDatum = { name: string; value: number };
+
+function PieLegend({ data, color, onClick, height = 110 }: {
+  data: PieDatum[];
+  color: (entry: PieDatum, i: number) => string;
+  onClick?: (entry: any) => void;
+  height?: number;
+}) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  return (
+    <div className="flex items-center gap-1" style={{ height }}>
+      <div style={{ width: '52%', height: '100%' }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius="85%" onClick={onClick}>
+              {data.map((e, i) => <Cell key={i} fill={color(e, i)} />)}
+            </Pie>
+            <Tooltip />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
+        {data.map((e, i) => (
+          <div key={i} className="flex items-center gap-1 min-w-0" style={{ fontSize: 8, lineHeight: 1.2 }}>
+            <span className="shrink-0 rounded-sm" style={{ width: 6, height: 6, background: color(e, i) }} />
+            <span className="truncate" style={{ color: 'var(--text-secondary)' }}>{e.name}</span>
+            <span className="ml-0.5 font-semibold shrink-0" style={{ color: isDark ? '#fff' : 'var(--text-primary)' }}>{e.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const BULAN_INDONESIA = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 function formatDateIndonesia(dateStr: string): string {
@@ -245,23 +282,23 @@ export default function LegacyDashboard({
         <KISection title="Komplain" total={data.total_komplain} color="blue" period={komplainPeriod} onPeriod={onKomplainPeriod}>
           <ChartsRow>
             <MiniChart label="Per Bulan" clickable>
-              <ResponsiveContainer width="100%" height={120}><BarChart data={data.komplain_per_bulan}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} onClick={onBarClick(openKomplainBulan)} /></BarChart></ResponsiveContainer>
+              <ResponsiveContainer width="100%" height={120}><BarChart data={data.komplain_per_bulan} margin={{ top: 14, right: 4, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} onClick={onBarClick(openKomplainBulan)}><LabelList dataKey="value" position="top" {...labelStyle} /></Bar></BarChart></ResponsiveContainer>
             </MiniChart>
             <MiniChart label="Grading" clickable>
-              <ResponsiveContainer width="100%" height={120}><PieChart><Pie data={data.komplain_per_grading} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={45} label={({ name }) => name} onClick={clickIfValue(openKomplainGrading)}>{data.komplain_per_grading.map((e, i) => <Cell key={i} fill={pieFill(COLOR_BY_GRADING, PIE_COLORS_GRADING)(e, i)} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer>
+              <PieLegend data={data.komplain_per_grading} color={pieFill(COLOR_BY_GRADING, PIE_COLORS_GRADING)} onClick={clickIfValue(openKomplainGrading)} height={120} />
             </MiniChart>
           </ChartsRow>
           <ChartsRow>
             <MiniChart label="Waktu Tunggu" clickable>
-              <ResponsiveContainer width="100%" height={100}><PieChart><Pie data={data.status_waktu_distribusi} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={42} label={({ name }) => name} onClick={clickIfValue(openKomplainStatus)}>{data.status_waktu_distribusi.map((e, i) => <Cell key={i} fill={pieFill(COLOR_BY_STATUS, PIE_COLORS_WAKTU)(e, i)} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer>
+              <PieLegend data={data.status_waktu_distribusi} color={pieFill(COLOR_BY_STATUS, PIE_COLORS_WAKTU)} onClick={clickIfValue(openKomplainStatus)} height={100} />
             </MiniChart>
             <MiniChart label="Sarana" clickable>
-              <ResponsiveContainer width="100%" height={100}><BarChart data={data.komplain_per_sarana}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#8b5cf6" radius={[4, 4, 0, 0]} onClick={onBarClick(openKomplainSarana)} /></BarChart></ResponsiveContainer>
+              <ResponsiveContainer width="100%" height={100}><BarChart data={data.komplain_per_sarana} margin={{ top: 14, right: 4, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#8b5cf6" radius={[4, 4, 0, 0]} onClick={onBarClick(openKomplainSarana)}><LabelList dataKey="value" position="top" {...labelStyle} /></Bar></BarChart></ResponsiveContainer>
             </MiniChart>
           </ChartsRow>
           <ChartsRow>
             <MiniChart label="Unit" clickable>
-              <ResponsiveContainer width="100%" height={100}><BarChart data={data.komplain_per_instalasi} layout="vertical"><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis type="number" allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis dataKey="name" type="category" width={50} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><Tooltip /><Bar dataKey="value" fill="#10b981" radius={[0, 4, 4, 0]} onClick={onBarClick(openKomplainInstalasi)} /></BarChart></ResponsiveContainer>
+              <ResponsiveContainer width="100%" height={100}><BarChart data={data.komplain_per_instalasi} layout="vertical" margin={{ top: 4, right: 24, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis type="number" allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis dataKey="name" type="category" width={50} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><Tooltip /><Bar dataKey="value" fill="#10b981" radius={[0, 4, 4, 0]} onClick={onBarClick(openKomplainInstalasi)}><LabelList dataKey="value" position="right" {...labelStyle} /></Bar></BarChart></ResponsiveContainer>
             </MiniChart>
             <div className="flex-1" />
           </ChartsRow>
@@ -269,23 +306,23 @@ export default function LegacyDashboard({
         <KISection title="Insiden" total={data.total_insiden} color="red" period={insidenPeriod} onPeriod={onInsidenPeriod}>
           <ChartsRow>
             <MiniChart label="Jenis Insiden" clickable>
-              <ResponsiveContainer width="100%" height={120}><BarChart data={data.insiden_per_jenis}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#ef4444" radius={[4, 4, 0, 0]} onClick={onBarClick(openInsidenJenis)} /></BarChart></ResponsiveContainer>
+              <ResponsiveContainer width="100%" height={120}><BarChart data={data.insiden_per_jenis} margin={{ top: 14, right: 4, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#ef4444" radius={[4, 4, 0, 0]} onClick={onBarClick(openInsidenJenis)}><LabelList dataKey="value" position="top" {...labelStyle} /></Bar></BarChart></ResponsiveContainer>
             </MiniChart>
             <MiniChart label="Dampak Pasien" clickable>
-              <ResponsiveContainer width="100%" height={120}><PieChart><Pie data={data.insiden_per_dampak} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={45} label={({ name }) => name} onClick={clickIfValue(openInsidenDampak)}>{data.insiden_per_dampak.map((e, i) => <Cell key={i} fill={pieFill(COLOR_BY_DAMPAK, PIE_COLORS_DAMPAK)(e, i)} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer>
+              <PieLegend data={data.insiden_per_dampak} color={pieFill(COLOR_BY_DAMPAK, PIE_COLORS_DAMPAK)} onClick={clickIfValue(openInsidenDampak)} height={120} />
             </MiniChart>
           </ChartsRow>
           <ChartsRow>
             <MiniChart label="Prob. Risiko" clickable>
-              <ResponsiveContainer width="100%" height={100}><BarChart data={data.insiden_per_probabilitas}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#f97316" radius={[4, 4, 0, 0]} onClick={onBarClick(openInsidenProb)} /></BarChart></ResponsiveContainer>
+              <ResponsiveContainer width="100%" height={100}><BarChart data={data.insiden_per_probabilitas} margin={{ top: 14, right: 4, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#f97316" radius={[4, 4, 0, 0]} onClick={onBarClick(openInsidenProb)}><LabelList dataKey="value" position="top" {...labelStyle} /></Bar></BarChart></ResponsiveContainer>
             </MiniChart>
             <MiniChart label="Per Bulan" clickable>
-              <ResponsiveContainer width="100%" height={100}><BarChart data={data.insiden_per_bulan}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#ef4444" radius={[4, 4, 0, 0]} onClick={onBarClick(openInsidenBulan)} /></BarChart></ResponsiveContainer>
+              <ResponsiveContainer width="100%" height={100}><BarChart data={data.insiden_per_bulan} margin={{ top: 14, right: 4, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" /><XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} /><YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 9 }} width={20} /><Tooltip /><Bar dataKey="value" fill="#ef4444" radius={[4, 4, 0, 0]} onClick={onBarClick(openInsidenBulan)}><LabelList dataKey="value" position="top" {...labelStyle} /></Bar></BarChart></ResponsiveContainer>
             </MiniChart>
           </ChartsRow>
           <ChartsRow>
             <MiniChart label="Grading" clickable>
-              <ResponsiveContainer width="100%" height={100}><PieChart><Pie data={data.insiden_per_grading} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={42} label={({ name }) => name} onClick={clickIfValue(openInsidenGrading)}>{data.insiden_per_grading.map((e, i) => <Cell key={i} fill={pieFill(COLOR_BY_GRADING_INSIDEN, PIE_COLORS_GRADING)(e, i)} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer>
+              <PieLegend data={data.insiden_per_grading} color={pieFill(COLOR_BY_GRADING_INSIDEN, PIE_COLORS_GRADING)} onClick={clickIfValue(openInsidenGrading)} height={100} />
             </MiniChart>
             <div className="flex-1" />
           </ChartsRow>

@@ -48,6 +48,16 @@ export function AlertIcon({ className, size = 20, color }: IconProps) {
   );
 }
 
+export function ReportIcon({ className, size = 20, color }: IconProps) {
+  return (
+    <svg {...base(size, color)} className={className}>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4" />
+      <path d="M9 12h6M9 16h6" />
+    </svg>
+  );
+}
+
 export function UsersIcon({ className, size = 20, color }: IconProps) {
   return (
     <svg {...base(size, color)} className={className}>
@@ -94,6 +104,25 @@ export function LockIcon({ className, size = 18, color }: IconProps) {
     <svg className={className} {...base(size, color)}>
       <rect x="4" y="10" width="16" height="11" rx="2" />
       <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
+export function ArrowLeftIcon({ className, size = 18, color }: IconProps) {
+  return (
+    <svg className={className} {...base(size, color)}>
+      <path d="M19 12H5" />
+      <path d="M12 19l-7-7 7-7" />
+    </svg>
+  );
+}
+
+export function DownloadIcon({ className, size = 18, color }: IconProps) {
+  return (
+    <svg className={className} {...base(size, color)}>
+      <path d="M12 3v12" />
+      <path d="M7 10l5 5 5-5" />
+      <path d="M5 21h14" />
     </svg>
   );
 }

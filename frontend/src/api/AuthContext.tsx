@@ -7,6 +7,7 @@ interface AuthContextType {
   token: string | null;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
+  refreshUser: () => Promise<void>;
   loading: boolean;
 }
 
@@ -19,13 +20,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const t = localStorage.getItem('token');
-    const u = localStorage.getItem('user');
-    if (t && u) {
+    if (t) {
       setToken(t);
-      setUser(JSON.parse(u));
+      authAPI.me()
+        .then((res) => {
+          localStorage.setItem('user', JSON.stringify(res.data));
+          setUser(res.data);
+        })
+        .catch(() => {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          setToken(null);
+          setUser(null);
+        })
+        .finally(() => setLoading(false));
+      return;
     }
     setLoading(false);
   }, []);
+
+  const refreshUser = async () => {
+    const res = await authAPI.me();
+    localStorage.setItem('user', JSON.stringify(res.data));
+    setUser(res.data);
+  };
 
   const login = async (username: string, password: string) => {
     const res = await authAPI.login(username, password);
@@ -44,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, refreshUser, loading }}>
       {children}
     </AuthContext.Provider>
   );

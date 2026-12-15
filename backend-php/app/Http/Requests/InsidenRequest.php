@@ -32,6 +32,13 @@ class InsidenRequest extends FormRequest
             'tindak_lanjut_oleh' => 'sometimes|string|max:100|nullable',
             'pernah_terjadi_sebelumnya' => 'sometimes|boolean|nullable',
             'grading_risiko' => 'sometimes|string|nullable',
+            'penyebab_langsung' => 'sometimes|string|nullable',
+            'akar_masalah' => 'sometimes|string|nullable',
+            'rekomendasi' => 'sometimes|string|nullable',
+            'tindak_lanjut_investigasi' => 'sometimes|string|nullable',
+            'ketua_tim' => 'sometimes|string|max:100|nullable',
+            'anggota_tim' => 'sometimes|string|nullable',
+            'tanggal_investigasi' => 'sometimes|date|nullable',
         ];
     }
 }

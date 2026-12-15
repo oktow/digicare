@@ -11,7 +11,7 @@ class KomplainController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Komplain::query();
+        $query = Komplain::with('verifier');
 
         if ($s = $request->search) {
             $query->where(function ($q) use ($s) {
@@ -21,6 +21,7 @@ class KomplainController extends Controller
             });
         }
         if ($request->instalasi) $query->where('instalasi', $request->instalasi);
+        if ($request->unit) $query->where('unit_ruang', 'like', "%{$request->unit}%");
         if ($request->grading) $query->where('grading', $request->grading);
         if ($request->sarana) {
             $saranaVal = match($request->sarana) {
@@ -70,7 +71,7 @@ class KomplainController extends Controller
 
     public function store(KomplainRequest $request): JsonResponse
     {
-        $data = $request->all();
+        $data = $request->validated();
         $data['created_by'] = $request->get('_user')->id;
         $k = Komplain::create($data);
         return response()->json($this->format($k), 201);
@@ -80,7 +81,22 @@ class KomplainController extends Controller
     {
         $k = Komplain::find($id);
         if (!$k) return response()->json(['detail' => 'Komplain tidak ditemukan'], 404);
-        $k->update($request->all());
+
+        if ($k->verified_at) {
+            return response()->json([
+                'detail' => 'Komplain sudah diverifikasi. Batalkan verifikasi terlebih dahulu untuk mengubah.'
+            ], 403);
+        }
+
+        $user = $request->get('_user');
+        $isOwner = $k->created_by !== null && (int) $k->created_by === (int) $user->id;
+        if ($user->role !== 'admin' && !$isOwner) {
+            return response()->json([
+                'detail' => 'Anda hanya dapat mengubah komplain yang Anda buat sendiri'
+            ], 403);
+        }
+
+        $k->update($request->validated());
         return response()->json($this->format($k));
     }
 
@@ -88,8 +104,41 @@ class KomplainController extends Controller
     {
         $k = Komplain::find($id);
         if (!$k) return response()->json(['detail' => 'Komplain tidak ditemukan'], 404);
+
+        if ($k->verified_at) {
+            return response()->json([
+                'detail' => 'Komplain sudah diverifikasi. Batalkan verifikasi terlebih dahulu untuk menghapus.'
+            ], 403);
+        }
+
         $k->delete();
         return response()->json(['message' => 'Komplain berhasil dihapus']);
+    }
+
+    public function verify(int $id, Request $request): JsonResponse
+    {
+        $k = Komplain::find($id);
+        if (!$k) return response()->json(['detail' => 'Komplain tidak ditemukan'], 404);
+
+        if (!$k->verified_at) {
+            $k->forceFill([
+                'verified_at' => now(),
+                'verified_by' => $request->get('_user')->id,
+            ])->save();
+        }
+
+        $k->load('verifier');
+        return response()->json($this->format($k));
+    }
+
+    public function unverify(int $id): JsonResponse
+    {
+        $k = Komplain::find($id);
+        if (!$k) return response()->json(['detail' => 'Komplain tidak ditemukan'], 404);
+
+        $k->forceFill(['verified_at' => null, 'verified_by' => null])->save();
+        $k->load('verifier');
+        return response()->json($this->format($k));
     }
 
     private function format($k): array
@@ -113,6 +162,10 @@ class KomplainController extends Controller
             'status_waktu' => $statusMap[$k->status_waktu] ?? $k->status_waktu,
             'bukti_tindak_lanjut' => $k->bukti_tindak_lanjut,
             'nama_petugas' => $k->nama_petugas,
+            'is_verified' => $k->verified_at !== null,
+            'verified_at' => $k->verified_at?->toISOString(),
+            'verified_by' => $k->verified_by,
+            'verified_by_name' => $k->verifier?->full_name,
             'created_by' => $k->created_by,
             'created_at' => $k->created_at?->toISOString(),
             'updated_at' => $k->updated_at?->toISOString(),
